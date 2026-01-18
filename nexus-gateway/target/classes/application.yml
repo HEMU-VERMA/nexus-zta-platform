@@ -1,0 +1,45 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: nexus-gateway
+
+  cloud:
+    gateway:
+      routes:
+        # =========================================================
+        # ROUTE 1: PUBLIC AUTHENTICATION ENGINE
+        # =========================================================
+        # This route is OPEN. It allows users to reach the Auth
+        # service on port 8081 to get their biometrically verified
+        # Trust Tokens.
+        - id: auth-engine-public
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/auth/**
+
+        # =========================================================
+        # ROUTE 2: PROTECTED SECURE DATA
+        # =========================================================
+        # This route is SHIELDED. It redirects to the internal
+        # service but ONLY if the 'ZeroTrust' filter validates the
+        # request headers.
+        - id: protected-data-service
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/secure/**
+          filters:
+            # Matches the class: ZeroTrustGatewayFilterFactory
+            # This is your custom 'Zero-Trust' security shield.
+            - name: ZeroTrust
+
+# =========================================================
+# LOGGING CONFIGURATION
+# =========================================================
+# Set to DEBUG to see exactly how the Gateway handles your
+# Trust Tokens during the interview demonstration.
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    com.nexus.gateway: DEBUG

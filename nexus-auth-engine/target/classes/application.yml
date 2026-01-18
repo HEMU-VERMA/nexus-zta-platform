@@ -1,0 +1,12 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: nexus-auth-engine
+
+  # This allows the frontend to access the app without a Spring Security popup
+  security:
+    user:
+      name: admin
+      password: admin123

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus ZTA Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .scan-line {
+            height: 2px;
+            background: #60a5fa;
+            box-shadow: 0 0 15px #60a5fa;
+            position: absolute;
+            width: 100%;
+            animation: scan 2s infinite;
+        }
+        @keyframes scan { 0% { top: 0; } 100% { top: 100%; } }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center font-sans">
+<div id="app" class="max-w-md w-full p-8 bg-slate-800 rounded-2xl shadow-2xl border border-slate-700">
+    <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-blue-400 mb-2">NEXUS ZTA</h1>
+        <p class="text-slate-400 text-sm">Identity & Trust Verification Engine</p>
+    </div>
+
+    <div id="status-box" class="mb-6 p-4 rounded-lg bg-slate-900 border border-slate-700 text-center">
+        <span id="status-text" class="text-yellow-500 font-mono">STATUS: UNAUTHENTICATED</span>
+    </div>
+
+    <div id="action-area">
+        <input id="username" type="text" placeholder="Enter Identity Name" class="w-full bg-slate-700 border border-slate-600 p-3 rounded-lg mb-4 focus:outline-none focus:border-blue-500 transition-all">
+        <button onclick="startVerification()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition-all shadow-lg active:scale-95">
+            ESTABLISH TRUST
+        </button>
+    </div>
+
+    <div id="scanning" class="hidden relative h-40 bg-slate-900 rounded-lg overflow-hidden border border-blue-900/50 mb-4">
+        <div class="scan-line"></div>
+        <div class="flex items-center justify-center h-full">
+            <span class="text-blue-400 font-mono animate-pulse">ANALYZING BIOMETRICS...</span>
+        </div>
+    </div>
+
+    <div id="token-box" class="hidden mt-6 p-4 bg-emerald-900/20 border border-emerald-500/30 rounded-lg">
+        <p class="text-emerald-400 text-xs mb-2 font-bold uppercase">Zero-Trust Token Generated:</p>
+        <code id="token-value" class="block bg-black/40 p-2 rounded text-blue-300 text-[10px] break-all border border-blue-900/30"></code>
+        <p class="text-slate-500 text-[10px] mt-2 italic">Copy this token for Gateway authorization.</p>
+    </div>
+</div>
+
+<script>
+    // CRITICAL: This tells the JS to talk to the Backend on port 8081
+    const API_BASE = "http://localhost:8081/api/auth";
+
+    async function startVerification() {
+        const user = document.getElementById('username').value || "Guest";
+        const btn = document.querySelector('button');
+        const scanning = document.getElementById('scanning');
+        const statusText = document.getElementById('status-text');
+
+        btn.classList.add('hidden');
+        document.getElementById('username').classList.add('hidden');
+        scanning.classList.remove('hidden');
+        statusText.innerText = "STATUS: CHALLENGING...";
+
+        try {
+            // Step 1: Challenge
+            const challengeRes = await fetch(`${API_BASE}/challenge`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: user })
+            });
+
+            if (!challengeRes.ok) throw new Error("Backend Error");
+
+            // Simulate "Scanning" delay for the recruiter
+            setTimeout(async () => {
+                try {
+                    // Step 2: Verify
+                    const verifyRes = await fetch(`${API_BASE}/verify`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ signature: "SIMULATED_BIO_DATA" })
+                    });
+
+                    const data = await verifyRes.json();
+
+                    scanning.classList.add('hidden');
+                    document.getElementById('token-box').classList.remove('hidden');
+                    document.getElementById('token-value').innerText = data.trustToken;
+                    statusText.innerText = "STATUS: TRUST ESTABLISHED";
+                    statusText.className = "text-emerald-500 font-mono";
+                } catch (e) {
+                    showError("Verification Failed");
+                }
+            }, 2000);
+
+        } catch (err) {
+            showError("Auth Engine Unreachable");
+        }
+    }
+
+    function showError(msg) {
+        const statusText = document.getElementById('status-text');
+        statusText.innerText = `ERROR: ${msg}`;
+        statusText.className = "text-red-500 font-mono";
+        setTimeout(() => location.reload(), 3000);
+    }
+</script>
+</body>
+</html>
